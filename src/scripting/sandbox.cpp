@@ -1,6 +1,7 @@
 #include <stdafx.hpp>
 #include <scripting/sandbox.hpp>
 #include <scripting/native_files.hpp>
+#include <scripting/script_source.hpp>
 
 
 #include <cstring>
