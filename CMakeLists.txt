@@ -218,8 +218,7 @@ configure_file(
     @ONLY
 )
 
-# The web radar is the only Lua script allowed outside the sandbox: its digest (text with CRLF folded to LF) is
-# compiled in, so an edited or different file runs restricted. Changing the script needs a new build.
+# Every Lua script is loaded through the restricted sandbox; no script gets full access or can launch helper processes.
 # Diagnostic metadata is fixed at configure time, never taken from runtime text.
 if(NOT DEFINED VESTA_BUILD_REVISION)
     execute_process(COMMAND git -C "${CMAKE_CURRENT_SOURCE_DIR}" rev-parse --verify HEAD
