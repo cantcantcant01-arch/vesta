@@ -1,14 +1,9 @@
 #include <stdafx.hpp>
 #include <scripting/sandbox.hpp>
 #include <scripting/native_files.hpp>
-#include <scripting/trusted_scripts.hpp>
-#include <scripting/trusted_source.hpp>
 
-#include <bcrypt.h>
 
-#include <array>
 #include <cstring>
-#include <fstream>
 
 extern "C"
 {
@@ -25,24 +20,6 @@ namespace
 constexpr auto k_max_script_bytes = detail::max_script_bytes;
 constexpr std::size_t k_max_module_name = 64;
 constexpr const char* k_loaded_key = "vesta.sandbox.loaded";
-
-[[nodiscard]] bool sha256_hex(const std::string_view bytes, std::string& out)
-{
-    std::array<unsigned char, 32> digest{};
-    if (!BCRYPT_SUCCESS(::BCryptHash(
-            BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, reinterpret_cast<PUCHAR>(const_cast<char*>(bytes.data())),
-            static_cast<ULONG>(bytes.size()), digest.data(), static_cast<ULONG>(digest.size()))))
-        return false;
-    static constexpr char k_hex[] = "0123456789abcdef";
-    out.clear();
-    out.reserve(digest.size() * 2);
-    for (const auto byte : digest)
-    {
-        out.push_back(k_hex[byte >> 4]);
-        out.push_back(k_hex[byte & 0x0f]);
-    }
-    return true;
-}
 
 [[nodiscard]] bool resolve_module(const char* root_utf8, const char* module, char* out,
                                   const std::size_t out_size) noexcept
@@ -162,23 +139,6 @@ void open_library(lua_State* state, const char* name, const lua_CFunction open)
     luaL_requiref(state, name, open, 1);
     lua_pop(state, 1);
 }
-}
-
-std::optional<std::string> verified_script_source(const std::filesystem::path& file)
-{
-    auto source = detail::read_script_snapshot(file);
-    if (!source)
-        return std::nullopt;
-    std::erase(*source, '\r');
-    std::string digest;
-    if (!sha256_hex(*source, digest) || std::ranges::find(trusted::k_sha256, digest) == trusted::k_sha256.end())
-        return std::nullopt;
-    return source;
-}
-
-bool trusted(const std::filesystem::path& file)
-{
-    return verified_script_source(file).has_value();
 }
 
 void open_restricted(lua_State* state, const std::filesystem::path& script_folder,

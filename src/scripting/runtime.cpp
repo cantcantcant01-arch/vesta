@@ -85,29 +85,6 @@ std::wstring wide_utf8(const std::string_view value)
     return result;
 }
 
-std::wstring quote_windows_argument(const std::wstring_view value)
-{
-    std::wstring result{L"\""};
-    std::size_t slashes{};
-    for (const auto character : value)
-    {
-        if (character == L'\\')
-        {
-            ++slashes;
-            continue;
-        }
-        if (character == L'\"')
-            result.append(slashes * 2 + 1, L'\\');
-        else
-            result.append(slashes, L'\\');
-        slashes = 0;
-        result.push_back(character);
-    }
-    result.append(slashes * 2, L'\\');
-    result.push_back(L'\"');
-    return result;
-}
-
 std::string sanitize_id(std::string value)
 {
     for (auto& c : value)
@@ -622,7 +599,6 @@ struct runtime_t::implementation
         std::atomic_bool enabled{};
         std::atomic_bool autoload{};
         std::atomic_bool hot_reload{true};
-        std::atomic_bool trusted{};
         std::atomic_bool reload_requested{};
         std::atomic_bool release_requested{};
         std::atomic_size_t memory_bytes{};
@@ -719,8 +695,6 @@ struct runtime_t::implementation
         static int api_storage_get(lua_State* state);
         static int api_storage_set(lua_State* state);
         static int api_storage_remove(lua_State* state);
-        static int api_helpers_start(lua_State* state);
-        static int api_helpers_copy_text(lua_State* state);
         static int api_assets_weapon_font(lua_State* state);
         static int api_ui_text(lua_State* state);
         static int api_ui_button(lua_State* state);
@@ -813,7 +787,6 @@ void runtime_t::implementation::script_instance::set_error(std::string value, co
 script_info runtime_t::implementation::script_instance::info() const
 {
     script_info result{};
-    result.trusted = trusted.load(std::memory_order_acquire);
     result.id = id;
     result.name = name;
     result.version = version;
@@ -982,48 +955,7 @@ bool runtime_t::implementation::script_instance::create_state()
     }
     *static_cast<script_instance**>(lua_getextraspace(lua)) = this;
 
-    const auto verified_source = sandbox::verified_script_source(path);
-    const bool full_access = verified_source.has_value();
-    trusted.store(full_access, std::memory_order_release);
-    if (full_access)
-    {
-        const luaL_Reg libraries[]{{LUA_GNAME, luaopen_base},          {LUA_LOADLIBNAME, luaopen_package},
-                                   {LUA_COLIBNAME, luaopen_coroutine}, {LUA_TABLIBNAME, luaopen_table},
-                                   {LUA_IOLIBNAME, luaopen_io},        {LUA_OSLIBNAME, luaopen_os},
-                                   {LUA_STRLIBNAME, luaopen_string},   {LUA_MATHLIBNAME, luaopen_math},
-                                   {LUA_UTF8LIBNAME, luaopen_utf8},    {nullptr, nullptr}};
-        for (const auto* library = libraries; library->name; ++library)
-        {
-            luaL_requiref(lua, library->name, library->func, 1);
-            lua_pop(lua, 1);
-        }
-
-        lua_getglobal(lua, "package");
-        const auto script_directory = path.parent_path();
-        const auto lua_path =
-            path_utf8(script_directory / L"?.lua") + ";" + path_utf8(script_directory / L"?" / L"init.lua") + ";" +
-            path_utf8(owner.modules_root / L"?.lua") + ";" + path_utf8(owner.modules_root / L"?" / L"init.lua");
-        lua_pushlstring(lua, lua_path.data(), lua_path.size());
-        lua_setfield(lua, -2, "path");
-        lua_pushliteral(lua, "");
-        lua_setfield(lua, -2, "cpath");
-        lua_pushnil(lua);
-        lua_setfield(lua, -2, "loadlib");
-        lua_getfield(lua, -1, "searchers");
-        if (lua_istable(lua, -1))
-        {
-            lua_pushnil(lua);
-            lua_rawseti(lua, -2, 3);
-            lua_pushnil(lua);
-            lua_rawseti(lua, -2, 4);
-        }
-        lua_pop(lua, 2);
-        native_files::install(lua);
-    }
-    else
-    {
-        sandbox::open_restricted(lua, path.parent_path(), owner.modules_root);
-    }
+    sandbox::open_restricted(lua, path.parent_path(), owner.modules_root);
     register_api();
     load_storage();
     {
@@ -1035,8 +967,7 @@ bool runtime_t::implementation::script_instance::create_state()
     building_draw.clear();
 
     const auto file = path_utf8(path);
-    const int status = verified_source ? native_files::load_text_buffer(lua, *verified_source, file.c_str())
-                                       : native_files::loadfile(lua, file.c_str(), "t");
+    const int status = native_files::loadfile(lua, file.c_str(), "t");
     if (status != LUA_OK)
     {
         const auto* message = lua_tostring(lua, -1);
@@ -1086,7 +1017,6 @@ bool runtime_t::implementation::script_instance::replace_state()
     data_demand.store(candidate.data_demand.load(std::memory_order_acquire), std::memory_order_release);
     config_demand.store(candidate.config_demand.load(std::memory_order_acquire), std::memory_order_release);
     frame_events_requested = candidate.frame_events_requested;
-    trusted.store(candidate.trusted.load(std::memory_order_acquire), std::memory_order_release);
     lua_setallocf(lua, allocate, this);
     *static_cast<script_instance**>(lua_getextraspace(lua)) = this;
     callbacks = std::move(candidate.callbacks);
@@ -1932,14 +1862,6 @@ void runtime_t::implementation::script_instance::register_api()
     set_function(lua, "remove", api_storage_remove);
     lua_setfield(lua, -2, "storage");
 
-    if (trusted.load(std::memory_order_acquire))
-    {
-        lua_createtable(lua, 0, 2);
-        set_function(lua, "start", api_helpers_start);
-        set_function(lua, "copy_text", api_helpers_copy_text);
-        lua_setfield(lua, -2, "helpers");
-    }
-
     lua_createtable(lua, 0, 1);
     set_function(lua, "weapon_font", api_assets_weapon_font);
     lua_setfield(lua, -2, "assets");
@@ -2449,134 +2371,6 @@ int runtime_t::implementation::script_instance::api_storage_remove(lua_State* st
     if (erased)
         script->save_storage();
     lua_pushboolean(state, erased);
-    return 1;
-}
-
-int runtime_t::implementation::script_instance::api_helpers_start(lua_State* state)
-{
-    auto* script = self(state);
-    if (!script->trusted.load(std::memory_order_acquire))
-        return luaL_error(state, "helpers are not available to this script");
-    if (script->provisional)
-    {
-        lua_pushboolean(state, false);
-        lua_pushliteral(state, "helper launch is unavailable during validation");
-        return 2;
-    }
-    const auto relative = std::filesystem::u8path(luaL_checkstring(state, 1));
-    if (relative.empty() || relative.is_absolute())
-    {
-        lua_pushboolean(state, false);
-        lua_pushliteral(state, "helper path must be relative");
-        return 2;
-    }
-    std::error_code error{};
-    const auto root = platform::windows::data_storage::extended_path(
-        std::filesystem::weakly_canonical(script->path.parent_path(), error));
-    const auto target = platform::windows::data_storage::extended_path(
-        std::filesystem::weakly_canonical(platform::windows::data_storage::extended_path(root / relative), error));
-    if (error || !std::filesystem::is_regular_file(target, error) || _wcsicmp(target.extension().c_str(), L".ps1") != 0)
-    {
-        lua_pushboolean(state, false);
-        lua_pushliteral(state, "PowerShell helper not found");
-        return 2;
-    }
-    auto root_it = root.begin();
-    auto target_it = target.begin();
-    for (; root_it != root.end() && target_it != target.end(); ++root_it, ++target_it)
-        if (_wcsicmp(root_it->c_str(), target_it->c_str()) != 0)
-            break;
-    if (root_it != root.end())
-    {
-        lua_pushboolean(state, false);
-        lua_pushliteral(state, "helper path escapes script directory");
-        return 2;
-    }
-
-    std::wstring command{
-        L"powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "};
-    command += quote_windows_argument(platform::windows::data_storage::plain_path(target).wstring());
-    if (!lua_isnoneornil(state, 2))
-    {
-        luaL_checktype(state, 2, LUA_TTABLE);
-        const auto count = std::min<std::size_t>(lua_rawlen(state, 2), 32);
-        for (std::size_t index = 1; index <= count; ++index)
-        {
-            lua_rawgeti(state, 2, static_cast<lua_Integer>(index));
-            size_t length{};
-            const auto* argument = luaL_checklstring(state, -1, &length);
-            if (length > 2048)
-            {
-                lua_pop(state, 1);
-                return luaL_error(state, "helper argument is too long");
-            }
-            const auto wide = wide_utf8({argument, length});
-            lua_pop(state, 1);
-            command.push_back(L' ');
-            command += quote_windows_argument(wide);
-        }
-    }
-    std::vector<wchar_t> mutable_command(command.begin(), command.end());
-    mutable_command.push_back(L'\0');
-    STARTUPINFOW startup{sizeof(startup)};
-    PROCESS_INFORMATION process{};
-    const auto working_directory = platform::windows::data_storage::plain_path(root);
-    const auto created = ::CreateProcessW(nullptr, mutable_command.data(), nullptr, nullptr, FALSE,
-                                          CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT, nullptr,
-                                          working_directory.c_str(), &startup, &process);
-    if (!created)
-    {
-        lua_pushboolean(state, false);
-        lua_pushfstring(state, "CreateProcess failed (%d)", static_cast<int>(::GetLastError()));
-        return 2;
-    }
-    ::CloseHandle(process.hThread);
-    ::CloseHandle(process.hProcess);
-    lua_pushboolean(state, true);
-    return 1;
-}
-
-int runtime_t::implementation::script_instance::api_helpers_copy_text(lua_State* state)
-{
-    size_t length{};
-    const auto* text = luaL_checklstring(state, 1, &length);
-    const auto wide = wide_utf8({text, length});
-    if (length && wide.empty())
-    {
-        lua_pushboolean(state, false);
-        return 1;
-    }
-    if (!::OpenClipboard(nullptr))
-    {
-        lua_pushboolean(state, false);
-        return 1;
-    }
-    ::EmptyClipboard();
-    const auto bytes = (wide.size() + 1) * sizeof(wchar_t);
-    const auto memory = ::GlobalAlloc(GMEM_MOVEABLE, bytes);
-    if (!memory)
-    {
-        ::CloseClipboard();
-        lua_pushboolean(state, false);
-        return 1;
-    }
-    if (const auto destination = ::GlobalLock(memory))
-    {
-        std::memcpy(destination, wide.c_str(), bytes);
-        ::GlobalUnlock(memory);
-    }
-    else
-    {
-        ::GlobalFree(memory);
-        ::CloseClipboard();
-        lua_pushboolean(state, false);
-        return 1;
-    }
-    const auto accepted = ::SetClipboardData(CF_UNICODETEXT, memory) != nullptr;
-    if (!accepted)
-        ::GlobalFree(memory);
-    ::CloseClipboard();
-    lua_pushboolean(state, accepted);
     return 1;
 }
 
@@ -3321,7 +3115,6 @@ void runtime_t::refresh()
             script->description = descriptor.description;
             script->api_major = descriptor.api_version;
             script->path = descriptor.entry;
-            script->trusted.store(sandbox::trusted(script->path), std::memory_order_release);
             m_impl->instances.push_back(std::move(script));
         }
         std::erase_if(m_impl->instances,

@@ -34,11 +34,9 @@ the standard library:
 - `setmetatable` refuses finalizers (`__gc`);
 - no `io`, `package`, `debug` or `vesta.helpers`.
 
-Scripts keep their data with `vesta.storage`. The one exception is the bundled
-web radar (`lua/scripts/Vesta Web Radar.lua` in the repository): Vesta recognises it
-by the SHA-256 of its text (CRLF normalised to LF) compiled into the build, and
-only that file gets full access (`io`, `os`, starting its PowerShell helper).
-Any change to the radar file needs a new Vesta build, otherwise it runs sandboxed.
+Scripts keep their data with `vesta.storage`. All scripts remain sandboxed; the
+runtime does not expose a helper-process launcher or a privileged full-access
+script path.
 
 ## Minimal example
 
@@ -54,6 +52,5 @@ end)
 Continue with [runtime and lifecycle](runtime-and-lifecycle.md),
 [game snapshots](game-snapshot.md), [events](events.md), [configuration](config.md),
 [UI and drawing](ui-and-drawing.md), [input](input.md),
-[storage and modules](storage-and-helpers.md), [runtime testing](testing.md),
-[the Web Radar example](examples/web-radar.md), and the complete
-[API reference](api-reference.md).
+[storage and modules](storage-and-helpers.md), [runtime testing](testing.md), and
+the complete [API reference](api-reference.md).
