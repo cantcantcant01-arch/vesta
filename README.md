@@ -131,7 +131,6 @@ Open a section only when you need its settings.
   dropped items, projectiles, and inferno bounds.
 - Predicted grenade paths and accurate projectile lifetime.
 - Independent visual controls and Always, Hold, or Toggle activation.
-- Optional browser radar through the portable Lua script.
 
 </details>
 
@@ -164,8 +163,6 @@ Open a section only when you need its settings.
   storage, UI controls, drawing, and immutable game snapshots.
 - Read the [API documentation](lua/docs/en/README.md) or browse the
   [script directory](lua/scripts).
-- [Vesta Web Radar](lua/scripts/Vesta%20Web%20Radar.lua) is distributed as one
-  portable Lua file. Its Cloudflare tunnel requires a VPN in Russia.
 
 </details>
 

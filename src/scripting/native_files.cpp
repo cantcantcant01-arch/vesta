@@ -1,5 +1,5 @@
 #include <scripting/native_files.hpp>
-#include <scripting/trusted_source.hpp>
+#include <scripting/script_source.hpp>
 #include <platform/windows/data_paths.hpp>
 #include <array>
 #include <cerrno>
