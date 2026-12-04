@@ -18,6 +18,7 @@
 #include <d3dcompiler.h>
 
 #include <ui/menu/internal.hpp>
+#include <ui/menu/knife_overlay.hpp>
 #include <ui/overlay/overlay.hpp>
 
 namespace ui
@@ -145,6 +146,7 @@ void menu_t::draw()
     const bool guide_visible = m_guide_visible.load(std::memory_order_acquire);
     if (!menu_open && !guide_visible)
     {
+        draw_knife_overlay();
         return;
     }
     synchronize_menu_palette();
@@ -204,6 +206,7 @@ void menu_t::draw()
         ImGui::PopFont();
     }
     scale_menu_draw_lists(transform_origin, menu_scale);
+    draw_knife_overlay();
 }
 
 void menu_t::draw_sidebar()
