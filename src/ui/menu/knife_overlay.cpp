@@ -3,6 +3,7 @@
 #include <features/chams/preview.hpp>
 #include <features/chams/renderer.hpp>
 #include <ui/menu/knife_overlay.hpp>
+#include <ui/menu/internal.hpp>
 #include <ui/overlay/overlay.hpp>
 #include <imgui.h>
 
@@ -13,6 +14,8 @@
 
 namespace ui
 {
+using namespace ui::menu::detail;
+
 namespace
 {
 struct knife_overlay_settings
@@ -100,6 +103,7 @@ void draw_knife_overlay_settings()
              }
 
              auto& renderer = features::chams::g_renderer;
+             static_cast<void>(renderer.ensure_vpk());
              if (!renderer.vpk_ready())
              {
                  ImGui::TextDisabled("Waiting for CS2 model assets...");
