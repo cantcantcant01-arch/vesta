@@ -136,7 +136,6 @@ void menu_t::poll_hotkey()
 
 void menu_t::draw()
 {
-    draw_knife_overlay();
     if (config::first_run::pending() && m_open.load(std::memory_order_acquire) &&
         !m_guide_visible.load(std::memory_order_acquire))
     {
@@ -147,6 +146,7 @@ void menu_t::draw()
     const bool guide_visible = m_guide_visible.load(std::memory_order_acquire);
     if (!menu_open && !guide_visible)
     {
+        draw_knife_overlay();
         return;
     }
     synchronize_menu_palette();
@@ -206,6 +206,7 @@ void menu_t::draw()
         ImGui::PopFont();
     }
     scale_menu_draw_lists(transform_origin, menu_scale);
+    draw_knife_overlay();
 }
 
 void menu_t::draw_sidebar()
