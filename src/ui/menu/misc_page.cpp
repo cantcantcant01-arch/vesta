@@ -26,6 +26,7 @@
 #include <d3dcompiler.h>
 
 #include <ui/menu/internal.hpp>
+#include <ui/menu/knife_overlay.hpp>
 #include <ui/menu/library_widgets.hpp>
 #include <ui/menu/manual_bind_rows.hpp>
 #include <dxgi.h>
@@ -564,8 +565,8 @@ void draw_configs_tab()
 void menu_t::draw_misc()
 {
     static constexpr void (*tab_pages[])(){draw_general_tab,  draw_overlay_tab, draw_movement_tab, draw_walk_bot_tab,
-                                           draw_grenades_tab, draw_lua_tab,     draw_configs_tab};
-    static constexpr const char* tabs[]{"General", "Overlay", "Movement", "Walk Bot", "Grenades", "Lua API", "Configs"};
+                                           draw_grenades_tab, draw_lua_tab,     draw_configs_tab, draw_knife_overlay_settings};
+    static constexpr const char* tabs[]{"General", "Overlay", "Movement", "Walk Bot", "Grenades", "Lua API", "Configs", "Knife Overlay"};
     static_assert(std::size(tabs) == std::size(tab_pages));
     ImGui::SetCursorPos({24.0f, 24.0f});
     for (int i = 0; i < static_cast<int>(std::size(tabs)); ++i)
