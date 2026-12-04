@@ -85,7 +85,7 @@ ID3D11ShaderResourceView* render_selected_knife()
 
 void draw_knife_overlay_settings()
 {
-    card("knife_overlay", "KNIFE OVERLAY", 7,
+    card("knife_overlay", "KNIFE OVERLAY", 10,
          [&]
          {
              ImGui::TextWrapped("Cosmetic-only first-person overlay. This draws a 3D model over the screen; it does not change CS2's weapon or game state.");
