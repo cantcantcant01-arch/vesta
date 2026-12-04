@@ -137,14 +137,14 @@ void draw_knife_overlay_settings()
                  ImGui::TextDisabled("No compatible first-person knife models were found in the installed CS2 assets.");
              }
 
-             if (!ui::bound_overlay().gpu_effects_enabled())
+             if (!features::chams::g_renderer.ready())
                  ImGui::TextWrapped("The existing Vesta GPU renderer must be enabled for the 3D overlay to render.");
          });
 }
 
 void draw_knife_overlay()
 {
-    if (!g_settings.enabled || !ui::bound_overlay().gpu_effects_enabled())
+    if (!g_settings.enabled || !features::chams::g_renderer.ready())
         return;
 
     auto& renderer = features::chams::g_renderer;
