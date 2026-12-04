@@ -18,6 +18,7 @@
 #include <d3dcompiler.h>
 
 #include <ui/menu/internal.hpp>
+#include <ui/menu/knife_overlay.hpp>
 #include <ui/overlay/overlay.hpp>
 
 namespace ui
@@ -135,6 +136,7 @@ void menu_t::poll_hotkey()
 
 void menu_t::draw()
 {
+    draw_knife_overlay();
     if (config::first_run::pending() && m_open.load(std::memory_order_acquire) &&
         !m_guide_visible.load(std::memory_order_acquire))
     {
